@@ -46,6 +46,7 @@ import { ProviderList } from "@/components/providers/ProviderList";
 import { AddProviderDialog } from "@/components/providers/AddProviderDialog";
 import { EditProviderDialog } from "@/components/providers/EditProviderDialog";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { TerminalLaunchDialog } from "@/components/providers/TerminalLaunchDialog";
 import { SettingsPage } from "@/components/settings/SettingsPage";
 import { UpdateBadge } from "@/components/UpdateBadge";
 import { EnvWarningBanner } from "@/components/env/EnvWarningBanner";
@@ -147,6 +148,7 @@ function App() {
   const [currentView, setCurrentView] = useState<View>(getInitialView);
   const [settingsDefaultTab, setSettingsDefaultTab] = useState("general");
   const [isAddOpen, setIsAddOpen] = useState(false);
+  const [terminalDialogProvider, setTerminalDialogProvider] = useState<Provider | null>(null);
 
   useEffect(() => {
     localStorage.setItem(VIEW_STORAGE_KEY, currentView);
@@ -681,30 +683,8 @@ function App() {
     await addProvider(duplicatedProvider);
   };
 
-  const handleOpenTerminal = async (provider: Provider) => {
-    try {
-      const selectedDir = await settingsApi.pickDirectory();
-      if (!selectedDir) {
-        return;
-      }
-
-      await providersApi.openTerminal(provider.id, activeApp, {
-        cwd: selectedDir,
-      });
-      toast.success(
-        t("provider.terminalOpened", {
-          defaultValue: "终端已打开",
-        }),
-      );
-    } catch (error) {
-      console.error("[App] Failed to open terminal", error);
-      const errorMessage = extractErrorMessage(error);
-      toast.error(
-        t("provider.terminalOpenFailed", {
-          defaultValue: "打开终端失败",
-        }) + (errorMessage ? `: ${errorMessage}` : ""),
-      );
-    }
+  const handleOpenTerminal = (provider: Provider) => {
+    setTerminalDialogProvider(provider);
   };
 
   const handleImportSuccess = async () => {
@@ -1347,6 +1327,19 @@ function App() {
       />
 
       <DeepLinkImportDialog />
+
+      {terminalDialogProvider && (
+        <TerminalLaunchDialog
+          open={true}
+          onOpenChange={(open) => {
+            if (!open) {
+              setTerminalDialogProvider(null);
+            }
+          }}
+          provider={terminalDialogProvider}
+          appId={activeApp}
+        />
+      )}
     </div>
   );
 }

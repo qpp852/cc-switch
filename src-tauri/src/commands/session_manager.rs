@@ -29,10 +29,12 @@ pub async fn launch_session_terminal(
     command: String,
     cwd: Option<String>,
     custom_config: Option<String>,
+    custom_args: Option<Vec<String>>,
 ) -> Result<bool, String> {
     let command = command.clone();
     let cwd = cwd.clone();
     let custom_config = custom_config.clone();
+    let custom_args = custom_args.clone();
 
     // Read preferred terminal from global settings
     let preferred = crate::settings::get_preferred_terminal();
@@ -50,6 +52,7 @@ pub async fn launch_session_terminal(
             &command,
             cwd.as_deref(),
             custom_config.as_deref(),
+            custom_args.as_deref(),
         )
     })
     .await

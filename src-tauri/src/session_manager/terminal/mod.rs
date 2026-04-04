@@ -5,6 +5,7 @@ pub fn launch_terminal(
     command: &str,
     cwd: Option<&str>,
     custom_config: Option<&str>,
+    custom_args: Option<&[String]>,
 ) -> Result<(), String> {
     if command.trim().is_empty() {
         return Err("Resume command is empty".to_string());
@@ -14,15 +15,27 @@ pub fn launch_terminal(
         return Err("Terminal resume is only supported on macOS".to_string());
     }
 
+    // Build the full command with custom args appended
+    let full_command = build_full_command(command, custom_args);
+
     match target {
-        "terminal" => launch_macos_terminal(command, cwd),
-        "iTerm" | "iterm" => launch_iterm(command, cwd),
-        "ghostty" => launch_ghostty(command, cwd),
-        "kitty" => launch_kitty(command, cwd),
-        "wezterm" => launch_wezterm(command, cwd),
-        "alacritty" => launch_alacritty(command, cwd),
-        "custom" => launch_custom(command, cwd, custom_config),
+        "terminal" => launch_macos_terminal(&full_command, cwd),
+        "iTerm" | "iterm" => launch_iterm(&full_command, cwd),
+        "ghostty" => launch_ghostty(&full_command, cwd),
+        "kitty" => launch_kitty(&full_command, cwd),
+        "wezterm" => launch_wezterm(&full_command, cwd),
+        "alacritty" => launch_alacritty(&full_command, cwd),
+        "custom" => launch_custom(&full_command, cwd, custom_config),
         _ => Err(format!("Unsupported terminal target: {target}")),
+    }
+}
+
+fn build_full_command(command: &str, custom_args: Option<&[String]>) -> String {
+    match custom_args {
+        Some(args) if !args.is_empty() => {
+            format!("{} {}", command, args.join(" "))
+        }
+        _ => command.to_string(),
     }
 }
 
