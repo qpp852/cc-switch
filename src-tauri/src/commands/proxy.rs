@@ -255,7 +255,7 @@ pub async fn switch_proxy_provider(
 ) -> Result<(), String> {
     state
         .proxy_service
-        .switch_proxy_target(&app_type, &provider_id)
+        .switch_proxy_target(&state, &app_type, &provider_id)
         .await
 }
 

@@ -12,6 +12,8 @@ use crate::proxy::types::*;
 use crate::services::provider::{
     build_effective_settings_with_common_config, write_live_with_common_config,
 };
+use crate::services::McpService;
+use crate::store::AppState;
 use serde_json::{json, Value};
 use std::str::FromStr;
 use std::sync::Arc;
@@ -1535,6 +1537,7 @@ impl ProxyService {
 
     pub async fn hot_switch_provider(
         &self,
+        state: &AppState,
         app_type: &str,
         provider_id: &str,
     ) -> Result<HotSwitchOutcome, String> {
@@ -1586,6 +1589,13 @@ impl ProxyService {
             server
                 .set_active_target(app_type_enum.as_str(), &provider.id, &provider.name)
                 .await;
+        }
+
+        // Sync MCP for Claude when proxy is active
+        if matches!(app_type_enum, AppType::Claude) {
+            if let Err(e) = McpService::sync_all_enabled(state) {
+                log::warn!("热切替後同步 MCP 失败: {e}");
+            }
         }
 
         Ok(HotSwitchOutcome {
@@ -1662,10 +1672,11 @@ impl ProxyService {
     /// 代理模式下切换供应商（热切换，不写 Live）
     pub async fn switch_proxy_target(
         &self,
+        state: &AppState,
         app_type: &str,
         provider_id: &str,
     ) -> Result<(), String> {
-        let outcome = self.hot_switch_provider(app_type, provider_id).await?;
+        let outcome = self.hot_switch_provider(state, app_type, provider_id).await?;
 
         if outcome.logical_target_changed {
             log::info!("代理模式：已切换 {app_type} 的目标供应商为 {provider_id}");
@@ -2234,6 +2245,7 @@ model = "gpt-5.1-codex"
 
         let db = Arc::new(Database::memory().expect("init db"));
         let service = ProxyService::new(db.clone());
+        let state = AppState::new(db.clone());
 
         let provider_a = Provider::with_id(
             "a".to_string(),
@@ -2288,7 +2300,7 @@ model = "gpt-5.1-codex"
             .expect("seed taken-over live file");
 
         service
-            .hot_switch_provider("claude", "b")
+            .hot_switch_provider(&state, "claude", "b")
             .await
             .expect("hot switch provider");
 
@@ -2338,6 +2350,7 @@ model = "gpt-5.1-codex"
 
         let db = Arc::new(Database::memory().expect("init db"));
         let service = ProxyService::new(db.clone());
+        let state = Arc::new(AppState::new(db.clone()));
 
         let provider_a = Provider::with_id(
             "a".to_string(),
@@ -2375,17 +2388,19 @@ model = "gpt-5.1-codex"
         let guard = service.lock_switch_for_test("claude").await;
         let service_for_b = service.clone();
         let service_for_c = service.clone();
+        let state_for_b = state.clone();
+        let state_for_c = state.clone();
 
         let switch_b = tokio::spawn(async move {
             service_for_b
-                .hot_switch_provider("claude", "b")
+                .hot_switch_provider(&state_for_b, "claude", "b")
                 .await
                 .expect("switch to b")
         });
         sleep(Duration::from_millis(20)).await;
         let switch_c = tokio::spawn(async move {
             service_for_c
-                .hot_switch_provider("claude", "c")
+                .hot_switch_provider(&state_for_c, "claude", "c")
                 .await
                 .expect("switch to c")
         });

@@ -148,7 +148,7 @@ pub async fn set_auto_failover_enabled(
     if enabled {
         state
             .proxy_service
-            .switch_proxy_target(&app_type, &p1_provider_id)
+            .switch_proxy_target(&state, &app_type, &p1_provider_id)
             .await?;
 
         // 发射 provider-switched 事件（让前端刷新当前供应商）
